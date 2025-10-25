@@ -1,0 +1,793 @@
+================================================================================
+TASK MANAGER APPLICATION - SETUP INSTRUCTIONS
+================================================================================
+
+This guide will help you set up the full-stack Task Manager application with
+proper Git commits. The project consists of:
+- Backend: C# .NET 9.0 API (BasicTaskManager)
+- Frontend: React TypeScript UI (task-manager-ui)
+
+================================================================================
+PREREQUISITES
+================================================================================
+
+Before starting, ensure you have installed:
+1. .NET 9.0 SDK (https://dotnet.microsoft.com/download)
+2. Node.js (v16 or higher) and npm (https://nodejs.org/)
+3. Git (https://git-scm.com/)
+
+Verify installations:
+  dotnet --version
+  node --version
+  npm --version
+  git --version
+
+================================================================================
+STEP 1: INITIALIZE PROJECT STRUCTURE
+================================================================================
+
+1.1. Create project directory and initialize Git repository:
+
+  cd /home/alpha/Desktop/assn
+  mkdir assn1
+  cd assn1
+  git init
+  echo "# Task Manager Application" > README.md
+  echo "Full-stack task management app with .NET and React" >> README.md
+  git add README.md
+  git commit -m "Initial commit: Add project README"
+
+================================================================================
+COMMIT 1: Setup Backend Project Structure
+================================================================================
+
+1.2. Create .NET Web API project:
+
+  dotnet new web -n BasicTaskManager
+  cd BasicTaskManager
+
+1.3. Create the Models folder and TaskItem model:
+
+  mkdir Models
+
+Create file: Models/TaskItem.cs
+---
+namespace BasicTaskManager.Models
+{
+    public class TaskItem
+    {
+        public Guid Id { get; set; }
+        public string Description { get; set; }
+        public bool IsCompleted { get; set; }
+    }
+}
+---
+
+1.4. Update launchSettings.json:
+
+Edit: Properties/launchSettings.json
+---
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "http": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "applicationUrl": "http://localhost:5123",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7231;http://localhost:5123",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
+---
+
+1.5. Create .gitignore for .NET:
+
+  cd ..
+  
+Create file: BasicTaskManager/.gitignore
+---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+---
+
+1.6. Commit backend structure:
+
+  git add BasicTaskManager/
+  git commit -m "feat: Initialize .NET backend project with TaskItem model"
+
+================================================================================
+COMMIT 2: Implement Backend API Endpoints
+================================================================================
+
+2.1. Update Program.cs with API endpoints:
+
+Edit: BasicTaskManager/Program.cs
+---
+using BasicTaskManager.Models;
+using Microsoft.AspNetCore.Mvc;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowReactApp",
+        policy => policy.WithOrigins("http://localhost:3000")
+                         .AllowAnyHeader()
+                         .AllowAnyMethod()
+                         .WithExposedHeaders("Content-Type"));
+});
+
+var app = builder.Build();
+
+app.UseCors("AllowReactApp");
+
+var tasks = new List<TaskItem>();
+
+app.MapGet("/api/tasks", () => 
+{
+    return Results.Ok(tasks);
+});
+
+app.MapPost("/api/tasks", ([FromBody] CreateTaskDto dto) =>
+{
+    if (string.IsNullOrWhiteSpace(dto.Description))
+    {
+        return Results.BadRequest(new { message = "Description is required." });
+    }
+
+    var task = new TaskItem
+    {
+        Id = Guid.NewGuid(),
+        Description = dto.Description,
+        IsCompleted = false
+    };
+    
+    tasks.Add(task);
+    return Results.Created($"/api/tasks/{task.Id}", task);
+});
+
+app.MapPut("/api/tasks/{id}", (Guid id, [FromBody] UpdateTaskDto dto) =>
+{
+    var task = tasks.FirstOrDefault(t => t.Id == id);
+    if (task == null)
+    {
+        return Results.NotFound(new { message = "Task not found." });
+    }
+
+    task.IsCompleted = dto.IsCompleted;
+    return Results.Ok(task);
+});
+
+app.MapDelete("/api/tasks/{id}", (Guid id) =>
+{
+    var task = tasks.FirstOrDefault(t => t.Id == id);
+    if (task == null)
+    {
+        return Results.NotFound(new { message = "Task not found." });
+    }
+
+    tasks.Remove(task);
+    return Results.NoContent();
+});
+
+app.Run();
+
+public record CreateTaskDto(string Description);
+
+public record UpdateTaskDto(bool IsCompleted);
+---
+
+2.2. Test the backend:
+
+  cd BasicTaskManager
+  dotnet build
+  dotnet run --launch-profile http
+
+Verify API is running at http://localhost:5123/api/tasks
+Press Ctrl+C to stop
+
+2.3. Commit backend API:
+
+  cd ..
+  git add BasicTaskManager/Program.cs
+  git commit -m "feat: Add RESTful API endpoints for task CRUD operations"
+
+================================================================================
+COMMIT 3: Initialize React Frontend Project
+================================================================================
+
+3.1. Create React TypeScript app:
+
+  npx create-react-app task-manager-ui --template typescript
+
+Wait for installation to complete...
+
+3.2. Install axios for API calls:
+
+  cd task-manager-ui
+  npm install axios
+
+3.3. Create .gitignore (should already exist, verify it includes):
+
+Verify: task-manager-ui/.gitignore contains:
+---
+node_modules/
+build/
+.DS_Store
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+---
+
+3.4. Commit frontend structure:
+
+  cd ..
+  git add task-manager-ui/
+  git commit -m "feat: Initialize React TypeScript frontend with axios"
+
+================================================================================
+COMMIT 4: Create TypeScript Types and API Configuration
+================================================================================
+
+4.1. Create types file:
+
+Create file: task-manager-ui/src/types.ts
+---
+export interface TaskItem {
+    id: string;
+    description: string;
+    isCompleted: boolean;
+}
+---
+
+4.2. Commit types:
+
+  git add task-manager-ui/src/types.ts
+  git commit -m "feat: Add TypeScript interfaces for TaskItem"
+
+================================================================================
+COMMIT 5: Implement Task List Display
+================================================================================
+
+5.1. Update App.tsx with basic structure and GET functionality:
+
+Edit: task-manager-ui/src/App.tsx
+---
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { TaskItem } from './types';
+import './App.css';
+
+const API_URL = 'http://localhost:5123/api/tasks';
+
+function App() {
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+
+  useEffect(() => {
+    fetchTasks();
+  }, []);
+
+  const fetchTasks = async () => {
+    try {
+      const response = await axios.get(API_URL);
+      setTasks(response.data);
+    } catch (error: any) {
+      console.error("Error fetching tasks:", error.response?.data?.message || error.message);
+    }
+  };
+
+  return (
+    <div className="app-container">
+      <h1>My Tasks</h1>
+      <ul className="task-list">
+        {tasks.map(task => (
+          <li key={task.id}>
+            <span className="task-description">{task.description}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default App;
+---
+
+5.2. Commit display functionality:
+
+  git add task-manager-ui/src/App.tsx
+  git commit -m "feat: Implement task list display with API integration"
+
+================================================================================
+COMMIT 6: Add Task Creation Functionality
+================================================================================
+
+6.1. Update App.tsx to add task creation:
+
+Edit: task-manager-ui/src/App.tsx (add these sections)
+---
+import React, { useState, useEffect, ChangeEvent, FormEvent } from 'react';
+// ...existing imports...
+
+function App() {
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [newDesc, setNewDesc] = useState("");
+
+  // ...existing useEffect and fetchTasks...
+
+  const handleAddTask = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newDesc.trim()) return;
+
+    try {
+      const response = await axios.post(API_URL, { description: newDesc });
+      setTasks([...tasks, response.data]);
+      setNewDesc("");
+    } catch (error: any) {
+      console.error("Error adding task:", error.response?.data?.message || error.message);
+    }
+  };
+
+  return (
+    <div className="app-container">
+      <h1>My Tasks</h1>
+      
+      <form onSubmit={handleAddTask} className="add-task-form">
+        <input
+          type="text"
+          value={newDesc}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setNewDesc(e.target.value)}
+          placeholder="Enter a new task..."
+        />
+        <button type="submit">Add Task</button>
+      </form>
+
+      {/* ...existing task list... */}
+    </div>
+  );
+}
+---
+
+6.2. Commit add task feature:
+
+  git add task-manager-ui/src/App.tsx
+  git commit -m "feat: Add task creation functionality with form"
+
+================================================================================
+COMMIT 7: Implement Task Completion Toggle
+================================================================================
+
+7.1. Update App.tsx to add toggle completion:
+
+Edit: task-manager-ui/src/App.tsx (add this function)
+---
+  const handleToggleComplete = async (task: TaskItem) => {
+    try {
+      const updatedStatus = !task.isCompleted;
+      await axios.put(`${API_URL}/${task.id}`, { isCompleted: updatedStatus });
+      setTasks(tasks.map(t =>
+        t.id === task.id ? { ...t, isCompleted: updatedStatus } : t
+      ));
+    } catch (error: any) {
+      console.error("Error updating task:", error.response?.data?.message || error.message);
+    }
+  };
+---
+
+Update the task list rendering:
+---
+      <ul className="task-list">
+        {tasks.map(task => (
+          <li key={task.id} className={task.isCompleted ? 'completed' : ''}>
+            <span
+              className="task-description"
+              onClick={() => handleToggleComplete(task)}
+            >
+              {task.description}
+            </span>
+          </li>
+        ))}
+      </ul>
+---
+
+7.2. Commit toggle feature:
+
+  git add task-manager-ui/src/App.tsx
+  git commit -m "feat: Add task completion toggle functionality"
+
+================================================================================
+COMMIT 8: Add Task Deletion Feature
+================================================================================
+
+8.1. Update App.tsx to add delete functionality:
+
+Edit: task-manager-ui/src/App.tsx (add this function)
+---
+  const handleDeleteTask = async (id: string) => {
+    try {
+      await axios.delete(`${API_URL}/${id}`);
+      setTasks(tasks.filter(t => t.id !== id));
+    } catch (error: any) {
+      console.error("Error deleting task:", error.response?.data?.message || error.message);
+    }
+  };
+---
+
+Update the task list rendering to add delete button:
+---
+      <ul className="task-list">
+        {tasks.map(task => (
+          <li key={task.id} className={task.isCompleted ? 'completed' : ''}>
+            <span
+              className="task-description"
+              onClick={() => handleToggleComplete(task)}
+            >
+              {task.description}
+            </span>
+            <button
+              className="delete-button"
+              onClick={() => handleDeleteTask(task.id)}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+---
+
+8.2. Commit delete feature:
+
+  git add task-manager-ui/src/App.tsx
+  git commit -m "feat: Add task deletion functionality"
+
+================================================================================
+COMMIT 9: Style the Application
+================================================================================
+
+9.1. Update App.css with complete styling:
+
+Edit: task-manager-ui/src/App.css
+---
+.app-container {
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  border-radius: 8px;
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+}
+
+.add-task-form {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+.add-task-form input {
+  flex-grow: 1;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.add-task-form button {
+  padding: 10px 15px;
+  font-size: 16px;
+  margin-left: 10px;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.task-list {
+  list-style: none;
+  padding: 0;
+}
+
+.task-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+}
+
+.task-list li:last-child {
+  border-bottom: none;
+}
+
+.task-description {
+  flex-grow: 1;
+  cursor: pointer;
+}
+
+.task-list li.completed .task-description {
+  text-decoration: line-through;
+  color: #999;
+}
+
+.delete-button {
+  background: #dc3545;
+  color: white;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+---
+
+9.2. Update index.html title:
+
+Edit: task-manager-ui/public/index.html
+Change: <title>React App</title>
+To: <title>Task Manager</title>
+
+9.3. Commit styling:
+
+  git add task-manager-ui/src/App.css task-manager-ui/public/index.html
+  git commit -m "style: Add complete UI styling for task manager"
+
+================================================================================
+COMMIT 10: Add Project Documentation
+================================================================================
+
+10.1. Update main README.md:
+
+Edit: README.md (in assn1 root directory)
+---
+# Task Manager Application
+
+Full-stack task management application built with .NET 9.0 and React TypeScript.
+
+## Features
+
+- Display a list of tasks
+- Add new tasks with descriptions
+- Mark tasks as completed or uncompleted
+- Delete tasks
+- RESTful API backend
+- Responsive React frontend
+
+## Technology Stack
+
+**Backend:**
+- .NET 9.0 Web API
+- In-memory data storage
+- CORS enabled
+
+**Frontend:**
+- React 19 with TypeScript
+- Axios for API calls
+- CSS3 for styling
+
+## Prerequisites
+
+- .NET 9.0 SDK
+- Node.js (v16+) and npm
+- Git
+
+## Setup Instructions
+
+### Backend Setup
+
+1. Navigate to backend directory:
+   ```bash
+   cd BasicTaskManager
+   ```
+
+2. Build the project:
+   ```bash
+   dotnet build
+   ```
+
+3. Run the API:
+   ```bash
+   dotnet run --launch-profile http
+   ```
+
+   API will be available at: http://localhost:5123/api/tasks
+
+### Frontend Setup
+
+1. Navigate to frontend directory:
+   ```bash
+   cd task-manager-ui
+   ```
+
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+3. Start the development server:
+   ```bash
+   npm start
+   ```
+
+   Application will open at: http://localhost:3000
+
+## API Endpoints
+
+- `GET /api/tasks` - Get all tasks
+- `POST /api/tasks` - Create a new task
+- `PUT /api/tasks/{id}` - Update task completion status
+- `DELETE /api/tasks/{id}` - Delete a task
+
+## Usage
+
+1. Start the backend API first
+2. Start the frontend application
+3. Add tasks using the input form
+4. Click on a task to toggle its completion status
+5. Click the Delete button to remove a task
+
+## Project Structure
+
+```
+assn1/
+├── BasicTaskManager/          # .NET Backend
+│   ├── Models/
+│   │   └── TaskItem.cs
+│   ├── Properties/
+│   │   └── launchSettings.json
+│   └── Program.cs
+└── task-manager-ui/           # React Frontend
+    ├── public/
+    ├── src/
+    │   ├── App.tsx
+    │   ├── App.css
+    │   ├── types.ts
+    │   └── index.tsx
+    └── package.json
+```
+
+## License
+
+This project is for educational purposes.
+---
+
+10.2. Commit documentation:
+
+  git add README.md
+  git commit -m "docs: Add comprehensive project documentation"
+
+================================================================================
+RUNNING THE APPLICATION
+================================================================================
+
+After completing all commits, to run the application:
+
+Terminal 1 (Backend):
+  cd BasicTaskManager
+  dotnet run --launch-profile http
+
+Terminal 2 (Frontend):
+  cd task-manager-ui
+  npm start
+
+The application will be available at http://localhost:3000
+The API will be running at http://localhost:5123
+
+================================================================================
+VERIFICATION STEPS
+================================================================================
+
+1. Check all commits:
+   git log --oneline
+
+   You should see 10 commits:
+   - Initial commit: Add project README
+   - feat: Initialize .NET backend project with TaskItem model
+   - feat: Add RESTful API endpoints for task CRUD operations
+   - feat: Initialize React TypeScript frontend with axios
+   - feat: Add TypeScript interfaces for TaskItem
+   - feat: Implement task list display with API integration
+   - feat: Add task creation functionality with form
+   - feat: Add task completion toggle functionality
+   - feat: Add task deletion functionality
+   - style: Add complete UI styling for task manager
+   - docs: Add comprehensive project documentation
+
+2. Test the application:
+   - Open http://localhost:3000
+   - Add a few tasks
+   - Click on tasks to toggle completion
+   - Delete some tasks
+   - Refresh the page (tasks will be lost as data is in-memory)
+
+3. Verify API endpoints:
+   - GET http://localhost:5123/api/tasks (should return empty array initially)
+   - Create tasks via UI and check API response
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+Issue: Port already in use
+Solution: 
+  - Backend: Change port in launchSettings.json
+  - Frontend: Set PORT environment variable: PORT=3001 npm start
+
+Issue: CORS errors
+Solution: Ensure backend is running and CORS policy includes frontend URL
+
+Issue: Cannot connect to API
+Solution: 
+  - Verify backend is running on port 5123
+  - Check API_URL in App.tsx matches backend port
+
+Issue: npm install fails
+Solution: 
+  - Clear npm cache: npm cache clean --force
+  - Delete node_modules and package-lock.json, then run npm install again
+
+Issue: dotnet build fails
+Solution: 
+  - Ensure .NET 9.0 SDK is installed
+  - Run: dotnet clean, then dotnet restore, then dotnet build
+
+================================================================================
+NOTES
+================================================================================
+
+- Data is stored in-memory and will be lost when the API is restarted
+- Both applications must be running simultaneously
+- The frontend makes direct API calls without authentication
+- This is a development setup - production deployment requires additional configuration
+- All TypeScript type checking is enabled for better code quality
+- ESLint rules are configured via package.json
+
+================================================================================
+ADDITIONAL GIT COMMANDS
+================================================================================
+
+View commit history with details:
+  git log
+
+View changes in a specific commit:
+  git show <commit-hash>
+
+Create a new branch:
+  git checkout -b feature/new-feature
+
+Push to remote repository:
+  git remote add origin <repository-url>
+  git push -u origin main
+
+================================================================================
+END OF SETUP INSTRUCTIONS
+================================================================================
+
+For questions or issues, refer to:
+- .NET Documentation: https://learn.microsoft.com/en-us/dotnet/
+- React Documentation: https://react.dev/
+- TypeScript Documentation: https://www.typescriptlang.org/docs/
+
+Last updated: 2025
